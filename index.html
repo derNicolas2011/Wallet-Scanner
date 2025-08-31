@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title>Krypto Wallet Scanner</title>
+    <!-- Tailwind per CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React + ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  </head>
+  <body class="bg-gradient-to-br from-gray-100 to-gray-200 min-h-screen flex items-center justify-center p-4">
+    <div id="root" class="w-full max-w-4xl"></div>
+
+    <script type="text/javascript">
+      const { useState, useEffect, useRef } = React;
+
+      function WalletScanner() {
+        const [scanning, setScanning] = useState(false);
+        const [selectedCoins, setSelectedCoins] = useState([]);
+        const [foundUSD, setFoundUSD] = useState(0);
+        const [balances, setBalances] = useState({});
+        const [scanLog, setScanLog] = useState([]);
+        const [internalWallet, setInternalWallet] = useState(0);
+        const [withdrawPage, setWithdrawPage] = useState(false);
+        const logRef = useRef(null);
+
+        const coins = [
+          { symbol: "BTC", price: 63000 },
+          { symbol: "ETH", price: 3100 },
+          { symbol: "SOL", price: 140 },
+        ];
+
+        const toggleCoin = (coin) => {
+          setSelectedCoins((prev) => {
+            if (prev.some((c) => c.symbol === coin.symbol)) {
+              return prev.filter((c) => c.symbol !== coin.symbol);
+            } else {
+              return [...prev, coin];
+            }
+          });
+        };
+
+        useEffect(() => {
+          if (scanning) {
+            const interval = setInterval(() => {
+              const coin = selectedCoins[Math.floor(Math.random() * selectedCoins.length)];
+              if (!coin) return;
+
+              const foundSomething = Math.random() < 0.1;
+              if (foundSomething) {
+                const usdFound = +(Math.random() * 6.5 + 0.5).toFixed(2);
+                const amount = usdFound / coin.price;
+
+                setBalances((prev) => ({
+                  ...prev,
+                  [coin.symbol]: (prev[coin.symbol] || 0) + amount,
+                }));
+                setFoundUSD((prev) => +(prev + usdFound).toFixed(2));
+                setScanLog((prev) => [
+                  ...prev,
+                  `💰 Found $${usdFound} in ${coin.symbol} (~${amount.toFixed(6)} ${coin.symbol})`,
+                ]);
+              } else {
+                setScanLog((prev) => [...prev, "🔎 Scanned wallet... Balance: $0.00"]);
+              }
+            }, 300);
+            return () => clearInterval(interval);
+          }
+        }, [scanning, selectedCoins]);
+
+        useEffect(() => {
+          if (logRef.current) {
+            logRef.current.scrollTop = logRef.current.scrollHeight;
+          }
+        }, [scanLog]);
+
+        const handlePayout = () => {
+          if (foundUSD > 0) {
+            setInternalWallet((prev) => +(prev + foundUSD).toFixed(2));
+            setFoundUSD(0);
+            setBalances({});
+            setScanLog((prev) => [
+              ...prev,
+              `📤 Ausgezahlt: $${foundUSD.toFixed(2)} → Internes Wallet`,
+            ]);
+          }
+        };
+
+        const handleWithdraw = () => {
+          setWithdrawPage(true);
+        };
+
+        if (withdrawPage) {
+          return (
+            React.createElement("div", { className: "p-4 w-full max-w-lg mx-auto" },
+              React.createElement("div", { className: "bg-white shadow-2xl rounded-2xl p-6 border border-gray-200" },
+                React.createElement("h2", { className: "text-2xl sm:text-3xl font-bold text-gray-800 mb-6 text-center" }, "💸 Auszahlung starten"),
+                React.createElement("p", { className: "text-base sm:text-lg text-gray-700 mb-4 text-center" },
+                  "Um eine Auszahlung zu starten, sende zuerst ",
+                  React.createElement("span", { className: "font-bold text-red-600" }, "$10"),
+                  " an folgende Wallet-Adresse:"
+                ),
+                React.createElement("div", { className: "bg-gray-100 p-3 rounded-lg border font-mono text-xs sm:text-sm break-all text-center" },
+                  "bc1qfxsty780zccxnlthcaz8gfgnyfx6mg6t04kum6pywu6ecs0nh7uqv06hsk"
+                ),
+                React.createElement("p", { className: "text-gray-600 mt-4 text-center text-sm sm:text-base" },
+                  "Es geht weiter, wenn die Überweisung abgeschlossen ist."
+                ),
+                React.createElement("div", { className: "pt-6 text-center" },
+                  React.createElement("button", {
+                    onClick: () => setWithdrawPage(false),
+                    className: "px-4 sm:px-6 py-2 rounded-xl border bg-gray-50 hover:bg-gray-100 shadow text-sm sm:text-base"
+                  }, "🔙 Zurück zum Scanner")
+                )
+              )
+            )
+          );
+        }
+
+        return (
+          React.createElement("div", { className: "bg-white shadow-2xl rounded-2xl p-6 sm:p-8 border border-gray-200 w-full" },
+            React.createElement("h1", { className: "text-2xl sm:text-3xl font-bold text-gray-800 mb-6 text-center" }, "🔍 Krypto Wallet Scanner"),
+
+            // Coins Auswahl (mobile-friendly buttons)
+            React.createElement("div", { className: "flex flex-wrap gap-2 sm:gap-3 mb-6 justify-center" },
+              coins.map((coin) =>
+                React.createElement("button", {
+                  key: coin.symbol,
+                  onClick: () => toggleCoin(coin),
+                  className:
+                    (selectedCoins.some((c) => c.symbol === coin.symbol)
+                      ? "bg-blue-600 text-white "
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200 ") +
+                    "px-4 py-2 sm:px-6 sm:py-3 rounded-xl shadow text-sm sm:text-base"
+                }, coin.symbol)
+              )
+            ),
+
+            // Steuerung (stack auf iPhone)
+            React.createElement("div", { className: "flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center mb-6" },
+              React.createElement("button", {
+                onClick: () => setScanning(!scanning),
+                className: "w-full sm:w-auto px-6 py-3 rounded-xl shadow bg-green-500 hover:bg-green-600 text-white text-base"
+              }, scanning ? "⏹ Stop" : "▶️ Start"),
+              React.createElement("button", {
+                onClick: handlePayout,
+                className: "w-full sm:w-auto px-6 py-3 rounded-xl shadow bg-yellow-400 hover:bg-yellow-500 text-white text-base"
+              }, "📤 Auszahlen"),
+              React.createElement("button", {
+                onClick: handleWithdraw,
+                className: "w-full sm:w-auto px-6 py-3 rounded-xl shadow bg-red-500 hover:bg-red-600 text-white text-base"
+              }, "💸 Auszahlung starten")
+            ),
+
+            // Ergebnisse
+            React.createElement("div", { className: "bg-gray-50 p-4 rounded-xl border mb-6 text-sm sm:text-base" },
+              React.createElement("p", { className: "text-lg font-semibold text-gray-700 mb-2" },
+                "💰 Total Found: ", React.createElement("span", { className: "text-green-600" }, `$${foundUSD.toFixed(2)}`)
+              ),
+              React.createElement("p", { className: "text-lg font-semibold text-gray-700 mb-2" },
+                "🏦 Internes Wallet: ", React.createElement("span", { className: "text-blue-600" }, `$${internalWallet.toFixed(2)}`)
+              ),
+              selectedCoins.map((coin) =>
+                React.createElement("p", { key: coin.symbol, className: "text-gray-700" },
+                  `${coin.symbol}: `,
+                  React.createElement("span", { className: "font-mono" },
+                    (balances[coin.symbol] || 0).toFixed(6)
+                  ),
+                  ` (${((balances[coin.symbol] || 0) * coin.price).toFixed(2)} USD)`
+                )
+              )
+            ),
+
+            // Log
+            React.createElement("div", {
+              ref: logRef,
+              className: "bg-black text-green-400 p-3 rounded-lg h-64 overflow-y-auto font-mono text-xs sm:text-sm border border-gray-700 shadow-inner"
+            },
+              scanLog.length === 0
+                ? React.createElement("p", { className: "text-gray-400" }, "Keine Scans bisher...")
+                : scanLog.map((line, idx) => React.createElement("div", { key: idx }, line))
+            )
+          )
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(React.createElement(WalletScanner));
+    </script>
+  </body>
+</html>
